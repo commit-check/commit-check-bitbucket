@@ -16,8 +16,8 @@
     "lint": "eslint src/ scripts/"
   },
   "commitCheck": {
-    "version": "2.26.0",
-    "sha256": "0bebf2f8b1e14c766b95495de726c1499a5f3b1ae83c94b9c144eb9c2ffd8df2"
+    "version": "2.26.1",
+    "sha256": "62c640f4e367ab90782e231cbb1d346f3dbae0ceb83a551d3cc5846adb800292"
   },
   "dependencies": {
     "@forge/api": "^8.5.1",
