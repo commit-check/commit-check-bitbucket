@@ -20,14 +20,14 @@
     "sha256": "d97dd99938f4a8f7f8487555149961333ba7ee9f228a86624ee486192db563ff"
   },
   "dependencies": {
-    "@forge/api": "^8.5.1",
+    "@forge/api": "^8.6.0",
     "pyodide": "314.0.8"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
     "jest": "^30.5.2",
-    "eslint": "^10.13.0",
-    "neostandard": "^0.14.1"
+    "eslint": "^10.16.0",
+    "neostandard": "^0.14.2"
   },
   "jest": {
     "testEnvironment": "node",
