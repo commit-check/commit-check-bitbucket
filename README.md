@@ -9,7 +9,7 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/commit-check/commit-check-bitbucket/ci.yml?branch=main&labelColor=0b1620&label=CI)](https://github.com/commit-check/commit-check-bitbucket/actions/workflows/ci.yml)
 
-[Docs](https://commit-check.com/) ·
+[Docs](https://commit-check.com/guides/other-ci/#bitbucket-merge-check) ·
 [Rules](https://commit-check.com/rules/) ·
 [CLI](https://github.com/commit-check/commit-check) ·
 [GitHub Action](https://github.com/commit-check/commit-check-action) ·
@@ -45,6 +45,23 @@ outside requests; the CLI notes it and runs on the file's own settings.
 **Blocking a merge needs Bitbucket Premium.** On other plans a failed check is
 shown on the pull request but does not stop the merge (Atlassian's rule for
 every custom merge check).
+
+## Install
+
+1. [Install Commit Check][install] on your Bitbucket Cloud workspace.
+   A workspace admin approves it.
+2. Turn on custom merge checks for the workspace, once: **Workspace
+   settings** > **Custom merge checks** (under **Workflow**) > **Enable**.
+3. In each repository: **Repository settings** > **Custom merge checks** >
+   **Add check** next to Commit Check, pick a check and the target branch,
+   and **Save**. Add both checks to cover the squash message too. On Premium,
+   a project admin can add them once for every repository in the project and
+   mark them **required**, which is what makes a failure block the merge.
+
+Then open a pull request: the result shows in its merge checks within a few
+seconds of each push. Running the checks in Pipelines instead? The
+[Commit Check pipe](https://commit-check.com/guides/other-ci/#bitbucket-pipelines)
+is the same CLI in a step; [which one to use](https://commit-check.com/guides/other-ci/#pipe-or-merge-check).
 
 ## How it works
 
@@ -134,3 +151,5 @@ Questions and ideas go to [Discussions](https://github.com/commit-check/commit-c
 bugs to [Issues](https://github.com/commit-check/commit-check-bitbucket/issues).
 Released under the
 [MIT License](https://github.com/commit-check/commit-check-bitbucket/blob/main/LICENSE).
+
+[install]: https://developer.atlassian.com/console/install/a9880bba-775a-4485-b085-00a72f522fcb?signature=AYABeD%2FhFZA0htN%2Faiya4gn6oHsAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBBL1kOqPNkaNyQ2CFZNDaVQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDOYdImsgATwiGkvirgIBEIA7Af0ISl%2FxTv9msY2bjp%2F9fpk7z3gs%2BMMJyEk9SNdgyZGFlmsfmK4wtCO5qpqWEXKHy4ASOnSEW%2FOhs9UAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgH042LtrJ00tEXsNVoG7Af8AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMpep4%2BKfmJEsdx9gkAgEQgDtugcGNXH7R9cPC0kxhNVASoRnATVnoS2x2xEhqsNTUjQO97QlQBPnBwRzB0YeMN61UACLIqhXVtLnVMwAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAa0qiMmsRxZI0QhuL7Nwij4AAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAxMZTUrPiBHdFIsHe4CARCAOwVgBkuHWgvy2go9Gr%2FUKB0JxaF7gDL%2BEJvUzz95Qt64dHmOG7N48bJCFD9xVbBV198YOKzO9RcznBiIAgAAAAAMAAAQAAAAAAAAAAAAAAAAABkLcrcJ50cl7kZfJt5W44D%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLH6nF3cAK8i6xDvra%2Fo41EmPIoBsRLz7H1OxRmbYWw8QlIrdisdCpt44sV9xgCqccRAXtRxvn0JRq9e%2Bgh%2FkSp9e8%3D&product=bitbucket
