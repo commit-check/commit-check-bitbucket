@@ -41,6 +41,9 @@ not tell apps whether a commit is verified. `[pull_request] check = "squash"`
 leaves the pull request check passing and checks the squash message at merge.
 `inherit_from` cannot fetch a parent config here, since the app makes no
 outside requests; the CLI notes it and runs on the file's own settings.
+The description's issue and length rules (CC502, CC503) and the pull request
+size caps (CC504, CC505) are not checked here; the
+[pipe](https://commit-check.com/guides/other-ci/#bitbucket-pipelines) checks them.
 
 **Blocking a merge needs Bitbucket Premium.** On other plans a failed check is
 shown on the pull request but does not stop the merge (Atlassian's rule for
