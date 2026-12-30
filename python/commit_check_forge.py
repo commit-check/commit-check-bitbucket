@@ -103,6 +103,11 @@ class _Repository:
 def _git(repo: _Repository, args: list[str]) -> tuple[int, str, str]:
     """(exit code, stdout, stderr) of a git command, answered from repo."""
     missing = (128, "", "fatal: not available in a merge check")
+    asked = args
+    # `git -c name=value ...` sets git config for one command, and there is
+    # no git config here to set.
+    while args[:1] == ["-c"]:
+        args = args[2:]
     if args == ["rev-parse", "--git-dir"]:
         return 0, ".git\n", ""
     if args[:2] == ["rev-parse", "--verify"]:
@@ -127,7 +132,7 @@ def _git(repo: _Repository, args: list[str]) -> tuple[int, str, str]:
         text = repo.format(args[3][len("--pretty=format:"):], sha)
         if text is not None:
             return 0, text, ""
-    repo.unsupported.append(" ".join(["git", *args]))
+    repo.unsupported.append(" ".join(["git", *asked]))
     return missing
 
 

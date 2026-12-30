@@ -3,7 +3,7 @@
 const cli = require('../cli')
 const { runMergeCheck, CONFIG_PATHS, DEFAULT_MAX_COMMITS } = require('../mergeCheck')
 
-const author = { name: 'Jo Doe', email: 'jo@example.com' }
+const author = { name: 'Jo Doe', email: 'jo@company.com' }
 const commit = (sha, message, parents = [], who = author) => ({ sha, message, parents, author: who })
 
 const CONFIG = '[commit]\nconventional_commits = true\n'
@@ -190,7 +190,7 @@ describe('runMergeCheck', () => {
 
     test('a squash message that breaks the rules blocks the merge', async () => {
       const client = fakeClient({ commits: [commit('a1', 'feat: add x')] })
-      const result = await runMergeCheck({ event: squash('Merged in feature/add-x (pull request #1)\n', 'squash_fast_forward'), client })
+      const result = await runMergeCheck({ event: squash('Add x (pull request #1)\n', 'squash_fast_forward'), client })
       expect(result.success).toBe(false)
       expect(result.message).toMatch(/^Squash message failed \(1 of 4 checks\)\. Merge message: CC001 /)
     })
