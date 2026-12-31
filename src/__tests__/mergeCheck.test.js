@@ -216,6 +216,16 @@ describe('runMergeCheck', () => {
       expect(run.mock.calls[0][0].files).toEqual([{ path: 'cchk.toml', text: CONFIG }])
     })
 
+    test('a message the CLI would strip to nothing is an empty one, not the head commit\'s', async () => {
+      const run = jest.spyOn(cli, 'runCli')
+      const client = fakeClient({ commits: [commit('a1', 'wip')], config: CONFIG + 'allow_empty_commits = false\n' })
+      for (const blank of ['\x1c', '\x1d', '\x1e', '\x1f\n', '\x85', ' \x1c\r\n\x85\t']) {
+        const result = await runMergeCheck({ event: squash(blank), client })
+        expect(result.message).toMatch(/^Squash message failed \(1 of 4 checks\)\. Merge message: CC008 /)
+      }
+      expect(run.mock.calls.every(([request]) => request.stdin === undefined && request.argv[0] === '.commit-check-message')).toBe(true)
+    })
+
     test('an empty message is checked as an empty file, without a config too', async () => {
       const run = jest.spyOn(cli, 'runCli')
       const client = fakeClient({ commits: [commit('a1', 'feat: add x')], config: null })

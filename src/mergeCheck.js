@@ -36,6 +36,10 @@ const JSON_ARGS = ['--format', 'json', '--no-banner']
 // Where an empty squash message is written for the CLI: with nothing piped
 // it would check the head commit's message instead.
 const MESSAGE_FILE = '.commit-check-message'
+// Empty to the CLI is empty to Python's str.strip(), which also drops these
+// five characters that trim() keeps.
+const PYTHON_ONLY_SPACE = new Set(['\x1c', '\x1d', '\x1e', '\x1f', '\x85'])
+const isBlank = (text) => [...text].every((ch) => ch.trim() === '' || PYTHON_ONLY_SPACE.has(ch))
 const DESCRIPTION_SCOPE = 'PR description'
 
 class ConfigFileError extends Error {
@@ -102,7 +106,7 @@ async function runMergeCheck ({ event, client, maxCommits = DEFAULT_MAX_COMMITS,
       // drops the lines that start with `#`, which git does for a message
       // written in its editor: nothing does that to a squash message, so
       // "#42 fix it" would pass as an empty one.
-      const given = message.trim() === ''
+      const given = isBlank(message)
         ? { argv: [MESSAGE_FILE], extra: { files: [...files, { path: MESSAGE_FILE, text: message }] } }
         : { argv: [], extra: { stdin: message } }
       let checks = (await check([...given.argv, '-m', '-n', '-e', '-b'], given.extra)).checks
