@@ -135,14 +135,18 @@ describe('runMergeCheck', () => {
     })
   })
 
-  test('a config that inherits from elsewhere is checked on its own settings', async () => {
+  test('a config that inherits from elsewhere is checked on its own settings, and the verdict says so', async () => {
+    const note = 'inherit_from is not followed here: only the config file\'s own settings were checked.'
     const config = 'inherit_from = "github:commit-check/.github:cchk.toml"\n\n' + CONFIG
     const passing = fakeClient({ commits: [commit('a1', 'feat: add x')], config })
-    await expect(runMergeCheck({ event: event(), client: passing })).resolves.toEqual({ success: true, message: 'All 4 checks passed.' })
+    await expect(runMergeCheck({ event: event(), client: passing })).resolves.toEqual({ success: true, message: `All 4 checks passed. ${note}` })
     const failing = fakeClient({ commits: [commit('a1', 'added x')], config })
     const result = await runMergeCheck({ event: event(), client: failing })
     expect(result.success).toBe(false)
     expect(result.message).toMatch(/^Commit message failed \(1 of 4 checks\)\. a1 "added x": CC001 /)
+    expect(result.message).toContain(note)
+    const squash = event('on-merge', { mergeStrategy: 'squash', commitMessage: 'feat: add x' })
+    await expect(runMergeCheck({ event: squash, client: passing })).resolves.toEqual({ success: true, message: `All 4 checks passed. ${note}` })
   })
 
   test('a CLI that prints no report is an error, not a verdict', async () => {

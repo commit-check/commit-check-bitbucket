@@ -101,7 +101,7 @@ async function runMergeCheck ({ event, client, maxCommits = DEFAULT_MAX_COMMITS,
         files: [...(config ? [config] : []), { path: MESSAGE_FILE, text: message }]
       })).checks
       checks = await withAppChecks({ checks, parsed, message, client, workspace, repository, pr, headSha: head.sha, logger })
-      return verdict(report.buildPlainReport(checks, { configured, squash: { note: '' } }))
+      return verdict(report.buildPlainReport(checks, { configured, squash: { note: '' }, parentLeftOut: report.inherits(parsed) }))
     }
 
     if (report.pullRequestMode(parsed) === 'squash') {
@@ -143,7 +143,8 @@ async function runMergeCheck ({ event, client, maxCommits = DEFAULT_MAX_COMMITS,
       earlier,
       headSha: head.sha,
       headSubject: head.message,
-      newestOnly: listed.more ? maxCommits : 0
+      newestOnly: listed.more ? maxCommits : 0,
+      parentLeftOut: report.inherits(parsed)
     }))
   } catch (error) {
     if (error instanceof ConfigFileError) return configError(error.path, error.message)
