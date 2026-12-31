@@ -140,6 +140,24 @@ describe('the CLI in Pyodide', () => {
     expect(res.stderr).toMatch(/unrecognized arguments/)
   })
 
+  // Loading urllib.request takes Pyodide about 200 ms of a cold start. Only
+  // a config that inherits can ask for a request, so only it pays. No test
+  // above this one inherits, so nothing has loaded it yet.
+  test('a run that cannot make a request does not load urllib.request', async () => {
+    const loaded = async () => (await cli.engine()).sys.modules.has('urllib.request')
+    const request = (text) => ({
+      argv: ['--rev', sha(1), '-m', '--format', 'json', '--no-banner'],
+      files: [{ path: 'cchk.toml', text }],
+      commits: [{ sha: sha(1), message: 'feat: x\n', parents: [], author }],
+      head: sha(1),
+      branch: 'feature/x'
+    })
+    await cli.runCli(request('[commit]\nconventional_commits = true\n'))
+    expect(await loaded()).toBe(false)
+    await cli.runCli(request('inherit_from = "github:commit-check/.github:cchk.toml"\n'))
+    expect(await loaded()).toBe(true)
+  })
+
   // The app makes no outside requests. A parent config that is elsewhere is
   // left out with a notice, and the file's own settings are checked.
   test.each([
