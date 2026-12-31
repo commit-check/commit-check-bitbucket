@@ -140,6 +140,28 @@ describe('the CLI in Pyodide', () => {
     expect(res.stderr).toMatch(/unrecognized arguments/)
   })
 
+  // The app makes no outside requests. A parent config that is elsewhere is
+  // left out with a notice, and the file's own settings are checked.
+  test.each([
+    ['github:commit-check/.github:cchk.toml'],
+    ['https://raw.githubusercontent.com/commit-check/.github/HEAD/cchk.toml']
+  ])('a parent config at %s is not fetched, and the file\'s own rules run', async (parent) => {
+    const res = await cli.runCli({
+      argv: ['--rev', sha(1), '-m', '--format', 'json', '--no-banner'],
+      files: [{ path: 'cchk.toml', text: `inherit_from = "${parent}"\n\n[commit]\nsubject_max_length = 10\n` }],
+      commits: [{ sha: sha(1), message: 'feat: a subject longer than ten\n', parents: [], author }],
+      head: sha(1),
+      branch: 'feature/x'
+    })
+    expect(res.code).toBe(1)
+    const report = JSON.parse(res.stdout)
+    expect(report.checks.filter((c) => c.status === 'fail').map((c) => c.rule_id)).toEqual(['CC004'])
+    expect(report.notices).toEqual([{
+      setting: 'inherit_from',
+      message: `inherit_from "${parent}" could not be loaded: <urlopen error a merge check makes no outside requests>; continuing with the local config`
+    }])
+  })
+
   test('the config is parsed with the CLI\'s TOML reader', async () => {
     await expect(cli.parseConfig('[jira]\nrequired = true\nwhen = 2026-11-24\n')).resolves.toEqual({ config: { jira: { required: true, when: '2026-11-24' } } })
     await expect(cli.parseConfig('a = [1')).resolves.toEqual({ error: 'Unclosed array (at end of document)' })

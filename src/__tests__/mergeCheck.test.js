@@ -135,6 +135,16 @@ describe('runMergeCheck', () => {
     })
   })
 
+  test('a config that inherits from elsewhere is checked on its own settings', async () => {
+    const config = 'inherit_from = "github:commit-check/.github:cchk.toml"\n\n' + CONFIG
+    const passing = fakeClient({ commits: [commit('a1', 'feat: add x')], config })
+    await expect(runMergeCheck({ event: event(), client: passing })).resolves.toEqual({ success: true, message: 'All 4 checks passed.' })
+    const failing = fakeClient({ commits: [commit('a1', 'added x')], config })
+    const result = await runMergeCheck({ event: event(), client: failing })
+    expect(result.success).toBe(false)
+    expect(result.message).toMatch(/^Commit message failed \(1 of 4 checks\)\. a1 "added x": CC001 /)
+  })
+
   test('a CLI that prints no report is an error, not a verdict', async () => {
     jest.spyOn(cli, 'runCli').mockResolvedValue({ code: 1, stdout: '', stderr: 'Traceback ...', unsupported: [] })
     await expect(runMergeCheck({ event: event(), client: fakeClient({ commits: [commit('a1', 'feat: x')] }) })).rejects.toThrow('commit-check produced no parsable JSON (exit 1): Traceback ...')

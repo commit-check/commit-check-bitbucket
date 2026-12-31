@@ -24,6 +24,8 @@ import shutil
 import subprocess
 import sys
 import tomllib
+import urllib.error
+import urllib.request
 import uuid
 
 # The text of `git log --pretty=format:` placeholders this module renders.
@@ -161,19 +163,29 @@ def _fake_run(repo: _Repository):
 def _patched(repo: _Repository, stdin: str | None):
     """git answered from repo, and stdin holding the piped text, if any."""
     saved = (subprocess.run, select.select, sys.stdin, sys.argv)
+    real_open = urllib.request.OpenerDirector.open
     fake_stdin = io.StringIO(stdin if stdin is not None else "")
 
     def fake_select(rlist, wlist, xlist, timeout=None):
         ready = [f for f in rlist if f is fake_stdin and stdin is not None]
         return ready, [], []
 
+    def no_open(self, *args, **kwargs):
+        # The app makes no outside requests, and Pyodide has no TLS to make
+        # one with: its error is not one the CLI takes for a parent config
+        # (inherit_from) that cannot be loaded. This one is, so the CLI
+        # notes it and runs on the file's own settings.
+        raise urllib.error.URLError("a merge check makes no outside requests")
+
     subprocess.run = _fake_run(repo)
     select.select = fake_select
     sys.stdin = fake_stdin
+    urllib.request.OpenerDirector.open = no_open
     try:
         yield
     finally:
         subprocess.run, select.select, sys.stdin, sys.argv = saved
+        urllib.request.OpenerDirector.open = real_open
 
 
 def run(request_json: str) -> str:
