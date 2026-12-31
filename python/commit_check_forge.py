@@ -176,6 +176,32 @@ def _patched(repo: _Repository, stdin: str | None):
         subprocess.run, select.select, sys.stdin, sys.argv = saved
 
 
+@contextlib.contextmanager
+def _no_outside_requests():
+    """urllib refusing every request, the way an unreachable host does.
+
+    The app makes no outside requests, and Pyodide has no TLS to make one
+    with: its error is not one the CLI takes for a parent config
+    (inherit_from) that cannot be loaded. This one is, so the CLI notes it
+    and runs on the file's own settings.
+    """
+    # Imported here: loading urllib.request takes Pyodide about 200 ms,
+    # which only a run that would make a request should pay.
+    import urllib.error
+    import urllib.request
+
+    real_open = urllib.request.OpenerDirector.open
+
+    def no_open(self, *args, **kwargs):
+        raise urllib.error.URLError("a merge check makes no outside requests")
+
+    urllib.request.OpenerDirector.open = no_open
+    try:
+        yield
+    finally:
+        urllib.request.OpenerDirector.open = real_open
+
+
 def run(request_json: str) -> str:
     """Run the CLI once.
 
@@ -201,10 +227,15 @@ def run(request_json: str) -> str:
         with open(target, "w", encoding="utf-8") as f:
             f.write(item["text"])
 
+    # A parent config is the one thing the CLI fetches, and only a config
+    # file that says inherit_from has one.
+    inherits = any("inherit_from" in item["text"] for item in req.get("files") or [])
     out, err = io.StringIO(), io.StringIO()
     cwd = os.getcwd()
     try:
-        with _patched(repo, req.get("stdin")):
+        with _patched(repo, req.get("stdin")), (
+            _no_outside_requests() if inherits else contextlib.nullcontext()
+        ):
             sys.argv = ["commit-check", *req.get("argv", [])]
             os.chdir(work)
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):

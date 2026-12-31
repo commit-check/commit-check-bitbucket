@@ -10,6 +10,9 @@
 
 const RULES_URL = 'https://commit-check.com/rules/'
 const CONFIG_URL = 'https://commit-check.com/configuration/'
+// Said in the verdict when the config names a parent that was not loaded:
+// a check that passes on fewer rules than the file asks for must say so.
+const PARENT_LEFT_OUT = 'inherit_from is not followed here: only the config file\'s own settings were checked.'
 
 // Rule IDs are allocated by scope: CC0xx message, CC1xx author, CC2xx
 // branch, CC3xx push and files, CC4xx tag. The report counts scopes, not
@@ -179,13 +182,14 @@ function verdictTitle (checks, { configured = true, squash = null, earlier = [] 
  *
  * @param {object[]} checks - The head's entries (or the squash message's)
  * @param {object} [options] - { configured, squash, earlier }, plus
- *   { headSha, headSubject, maxFindings, maxLength, newestOnly }:
+ *   { headSha, headSubject, maxFindings, maxLength, newestOnly, parentLeftOut }:
  *   the head commit the entries are for, how many failures to name, a cap
- *   on the length, and — when older commits were left out — how many of
- *   the newest were checked
+ *   on the length, how many of the newest commits were checked when
+ *   older ones were left out, and whether the config names a parent
+ *   config (inherit_from) that was not loaded
  * @returns {object} - { conclusion, title, message }
  */
-function buildPlainReport (checks, { configured = true, squash = null, earlier = [], headSha = '', headSubject = '', maxFindings = 3, maxLength = 1000, newestOnly = 0 } = {}) {
+function buildPlainReport (checks, { configured = true, squash = null, earlier = [], headSha = '', headSubject = '', maxFindings = 3, maxLength = 1000, newestOnly = 0, parentLeftOut = false } = {}) {
   const { conclusion, title } = verdictTitle(checks, { configured, squash, earlier })
   const where = (sha, subject) => {
     if (squash) return 'Merge message'
@@ -216,12 +220,25 @@ function buildPlainReport (checks, { configured = true, squash = null, earlier =
   parts.push(...findings.slice(0, maxFindings))
   if (findings.length > maxFindings) parts.push(`And ${findings.length - maxFindings} more.`)
   if (newestOnly > 0) parts.push(`Only the newest ${newestOnly} commits were checked.`)
+  if (parentLeftOut) parts.push(PARENT_LEFT_OUT)
   if (!configured && findings.length > 0) parts.push(`Add a cchk.toml to enforce these rules: ${CONFIG_URL}`)
   else if (findings.length > 0) parts.push(`Rules: ${RULES_URL}`)
 
   let message = parts.join(' ')
   if (message.length > maxLength) message = `${message.slice(0, maxLength - 1)}…`
   return { conclusion, title, message }
+}
+
+/**
+ * Whether a config file names a parent config (inherit_from): any text
+ * there, as the CLI reads it. Here the parent is never loaded, since the
+ * app makes no outside requests and reads no other file of the repository.
+ * @param {object} config - Parsed config
+ * @returns {boolean}
+ */
+function inherits (config) {
+  const named = config && config.inherit_from
+  return typeof named === 'string' && named !== ''
 }
 
 /**
@@ -341,6 +358,7 @@ module.exports = {
   buildPlainReport,
   verdictTitle,
   groupScopes,
+  inherits,
   rebaseTarget,
   mergeBaseCheck,
   applyMergeBase,

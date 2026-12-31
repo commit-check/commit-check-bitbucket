@@ -76,6 +76,17 @@ describe('pullRequestMode', () => {
   })
 })
 
+describe('inherits', () => {
+  test('inherits is true for any text in inherit_from, as the CLI reads it', () => {
+    expect(report.inherits({})).toBe(false)
+    expect(report.inherits(null)).toBe(false)
+    expect(report.inherits({ inherit_from: '' })).toBe(false)
+    expect(report.inherits({ inherit_from: 3 })).toBe(false)
+    expect(report.inherits({ inherit_from: 'github:my-org/.github:cchk.toml' })).toBe(true)
+    expect(report.inherits({ inherit_from: 'shared/base.toml' })).toBe(true)
+  })
+})
+
 describe('checksDescription', () => {
   test('checksDescription: only body_ai_attribution = true', () => {
     expect(report.checksDescription({ pull_request: { body_ai_attribution: true } })).toBe(true)
@@ -153,6 +164,13 @@ describe('buildPlainReport', () => {
       newestOnly: 100
     })
     expect(message).toBe('1 earlier commit failed. e1e1e1e "old": CC001 Problem 1 (Do 1). Only the newest 100 commits were checked. Rules: https://commit-check.com/rules/')
+  })
+
+  test('a parent config that was left out is said, on a pass too', () => {
+    const passed = report.buildPlainReport([entry('CC001', 'message', 'pass', { value: 'feat: x' })], { parentLeftOut: true })
+    expect(passed.message).toBe('All 1 check passed. inherit_from is not followed here: only the config file\'s own settings were checked.')
+    const failed = report.buildPlainReport([bad(1)], { headSha: 'abcdef1', parentLeftOut: true })
+    expect(failed.message).toBe('Commit message failed (1 of 1 check). abcdef1: CC001 Problem 1 (Do 1). inherit_from is not followed here: only the config file\'s own settings were checked. Rules: https://commit-check.com/rules/')
   })
 
   test('without a config file the findings say how to enforce them', () => {

@@ -40,7 +40,7 @@ work as on GitHub; `require_verified` shows as skipped, since Bitbucket does
 not tell apps whether a commit is verified. `[pull_request] check = "squash"`
 leaves the pull request check passing and checks the squash message at merge.
 `inherit_from` cannot fetch a parent config here, since the app makes no
-outside requests; the CLI notes it and runs on the file's own settings.
+outside requests; the check says so and runs on the file's own settings.
 The description's issue and length rules (CC502, CC503) and the pull request
 size caps (CC504, CC505) are not checked here; the
 [pipe](https://commit-check.com/guides/other-ci/#bitbucket-pipelines) checks them.
