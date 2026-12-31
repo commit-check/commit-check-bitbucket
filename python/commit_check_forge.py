@@ -125,6 +125,15 @@ def _git(repo: _Repository, args: list[str]) -> tuple[int, str, str]:
         # author is whoever presses Merge, which Bitbucket does not tell
         # merge checks. Answer as git does with no identity configured.
         return 128, "", "fatal: unable to auto-detect email address\n"
+    if args[:2] == ["cat-file", "commit"] and len(args) == 3:
+        # How the CLI tells a merge: it counts the parents. The other headers
+        # are not in the data, and no check reads them.
+        sha = repo.resolve(args[2])
+        if sha is None:
+            return 128, "", f"fatal: Not a valid object name {args[2]}"
+        commit = repo.commits[sha]
+        parents = "".join(f"parent {p}\n" for p in commit.get("parents") or [])
+        return 0, f"{parents}\n{commit.get('message') or ''}", ""
     if args[:3] == ["log", "-n", "1"] and len(args) == 5 and args[3].startswith("--pretty=format:"):
         sha = repo.resolve(args[4])
         if sha is None:

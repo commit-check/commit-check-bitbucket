@@ -93,6 +93,42 @@ describe('the CLI in Pyodide', () => {
     })
   })
 
+  // A merge is told by its parents, which the CLI reads with `git cat-file
+  // commit`: the subject alone does not say.
+  describe.each([
+    ['a sync merge Bitbucket wrote passes the message rules', 'Merged main into feature/x\n', '[commit]\nconventional_commits = true\n', { CC001: 'pass' }],
+    ['a merge with a reworded subject is still a merge', 'feat: bring in main\n', '[commit]\nallow_merge_commits = false\n', { CC006: 'fail' }]
+  ])('%s', (_, message, configText, expected) => {
+    const commits = [
+      { sha: sha(1), message: 'feat: base\n', parents: [], author },
+      { sha: sha(2), message: 'feat: on main\n', parents: [sha(1)], author },
+      { sha: sha(3), message: 'feat: on the branch\n', parents: [sha(1)], author },
+      { sha: sha(4), message, parents: [sha(3), sha(2)], author }
+    ]
+    const config = { path: 'cchk.toml', text: configText }
+    const argv = ['--rev', sha(4), '-m', '--format', 'json', '--no-banner']
+    const run = () => cli.runCli({ argv, files: [config], commits, head: sha(4), branch: 'feature/x' })
+
+    test('in Pyodide', async () => {
+      const res = await run()
+      expect(res.unsupported).toEqual([])
+      const status = Object.fromEntries(JSON.parse(res.stdout).checks.map((c) => [c.rule_id, c.status]))
+      expect(status).toMatchObject(expected)
+    })
+
+    testReal('as the real CLI reports it on a real repository', async () => {
+      const ours = await run()
+      const { dir, shas } = realRepo(commits, 'feature/x', config)
+      try {
+        const theirs = spawnSync('commit-check', ['--rev', shas.get(sha(4)), ...argv.slice(2)], { cwd: dir, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: dir } })
+        expect(ours.code).toBe(theirs.status)
+        expect(normalized(ours.stdout, [['M', sha(4)]])).toEqual(normalized(theirs.stdout, [['M', shas.get(sha(4))]]))
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true })
+      }
+    })
+  })
+
   test('a description is piped as stdin', async () => {
     const res = await cli.runCli({
       argv: ['--ai-attribution-only', '--format', 'json', '--no-banner'],
