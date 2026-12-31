@@ -96,14 +96,15 @@ describe('the CLI in Pyodide', () => {
   // A merge is told by its parents, which the CLI reads with `git cat-file
   // commit`: the subject alone does not say.
   describe.each([
-    ['a sync merge Bitbucket wrote passes the message rules', 'Merged main into feature/x\n', '[commit]\nconventional_commits = true\n', { CC001: 'pass' }],
-    ['a merge with a reworded subject is still a merge', 'feat: bring in main\n', '[commit]\nallow_merge_commits = false\n', { CC006: 'fail' }]
-  ])('%s', (_, message, configText, expected) => {
+    ['a sync merge Bitbucket wrote passes the message rules', 'Merged main into feature/x\n', [sha(3), sha(2)], '[commit]\nconventional_commits = true\n', { CC001: 'pass' }],
+    ['a merge with a reworded subject is still a merge', 'feat: bring in main\n', [sha(3), sha(2)], '[commit]\nallow_merge_commits = false\n', { CC006: 'fail' }],
+    ['a first commit whose message opens with parent lines is not a merge', 'parent one\nparent two\n', [], '[commit]\nallow_merge_commits = false\n', { CC006: 'pass' }]
+  ])('%s', (_, message, parents, configText, expected) => {
     const commits = [
       { sha: sha(1), message: 'feat: base\n', parents: [], author },
       { sha: sha(2), message: 'feat: on main\n', parents: [sha(1)], author },
       { sha: sha(3), message: 'feat: on the branch\n', parents: [sha(1)], author },
-      { sha: sha(4), message, parents: [sha(3), sha(2)], author }
+      { sha: sha(4), message, parents, author }
     ]
     const config = { path: 'cchk.toml', text: configText }
     const argv = ['--rev', sha(4), '-m', '--format', 'json', '--no-banner']

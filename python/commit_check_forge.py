@@ -28,6 +28,8 @@ import uuid
 
 # The text of `git log --pretty=format:` placeholders this module renders.
 _LITERALS = {"%%": "%", "%n": "\n", "%x00": "\x00", "%x09": "\t", "%x1f": "\x1f"}
+# The id git gives a tree with no files in it.
+_EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
 def _split_message(message: str) -> tuple[str, str]:
@@ -126,14 +128,17 @@ def _git(repo: _Repository, args: list[str]) -> tuple[int, str, str]:
         # merge checks. Answer as git does with no identity configured.
         return 128, "", "fatal: unable to auto-detect email address\n"
     if args[:2] == ["cat-file", "commit"] and len(args) == 3:
-        # How the CLI tells a merge: it counts the parents. The other headers
-        # are not in the data, and no check reads them.
+        # How the CLI tells a merge: it counts the parent lines before the
+        # first blank line. git prints a tree line first, and so does this:
+        # without it, a commit with no parents would have its message read
+        # as the headers. The tree is not in the data, so it is the empty
+        # one; no check reads it, nor the author and committer lines.
         sha = repo.resolve(args[2])
         if sha is None:
             return 128, "", f"fatal: Not a valid object name {args[2]}"
         commit = repo.commits[sha]
         parents = "".join(f"parent {p}\n" for p in commit.get("parents") or [])
-        return 0, f"{parents}\n{commit.get('message') or ''}", ""
+        return 0, f"tree {_EMPTY_TREE}\n{parents}\n{commit.get('message') or ''}", ""
     if args[:3] == ["log", "-n", "1"] and len(args) == 5 and args[3].startswith("--pretty=format:"):
         sha = repo.resolve(args[4])
         if sha is None:
