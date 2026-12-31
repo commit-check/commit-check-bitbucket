@@ -195,7 +195,28 @@ describe('runMergeCheck', () => {
       expect(result.message).toMatch(/^Squash message failed \(1 of 4 checks\)\. Merge message: CC001 /)
     })
 
-    test('the message is checked as a file, without a config too', async () => {
+    test('a squash message is checked as typed, lines that start with # too', async () => {
+      const client = fakeClient({ commits: [commit('a1', 'feat: add x')] })
+      const result = await runMergeCheck({ event: squash('#42 whatever i want\n'), client })
+      expect(result.success).toBe(false)
+      expect(result.message).toMatch(/^Squash message failed \(1 of 4 checks\)\. Merge message: CC001 /)
+    })
+
+    test('a body line that starts with # is a body', async () => {
+      const client = fakeClient({ commits: [commit('a1', 'feat: add x')], config: CONFIG + 'require_body = true\n' })
+      await expect(runMergeCheck({ event: squash('feat: add x\n\n#12 is the issue this closes\n'), client })).resolves.toEqual({ success: true, message: 'All 4 checks passed.' })
+    })
+
+    test('the message is piped to the CLI, with the line ends git stores', async () => {
+      const run = jest.spyOn(cli, 'runCli')
+      const client = fakeClient({ commits: [commit('a1', 'feat: add x')] })
+      await runMergeCheck({ event: squash('feat: add x\r\n\r\nWhy.\r\n'), client })
+      expect(run.mock.calls[0][0].stdin).toBe('feat: add x\n\nWhy.\n')
+      expect(run.mock.calls[0][0].argv.slice(0, 4)).toEqual(['-m', '-n', '-e', '-b'])
+      expect(run.mock.calls[0][0].files).toEqual([{ path: 'cchk.toml', text: CONFIG }])
+    })
+
+    test('an empty message is checked as an empty file, without a config too', async () => {
       const run = jest.spyOn(cli, 'runCli')
       const client = fakeClient({ commits: [commit('a1', 'feat: add x')], config: null })
       await runMergeCheck({ event: event('on-merge', { mergeStrategy: 'squash' }), client })

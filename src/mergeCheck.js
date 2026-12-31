@@ -33,8 +33,8 @@ const CONFIG_PATHS = ['cchk.toml', 'commit-check.toml', '.github/cchk.toml', '.g
 // newest ones checked, and the verdict says so.
 const DEFAULT_MAX_COMMITS = 100
 const JSON_ARGS = ['--format', 'json', '--no-banner']
-// The CLI drops `#` lines from a message file, as git does from a commit
-// message; the squash message is checked the way it would be committed.
+// Where an empty squash message is written for the CLI: with nothing piped
+// it would check the head commit's message instead.
 const MESSAGE_FILE = '.commit-check-message'
 const DESCRIPTION_SCOPE = 'PR description'
 
@@ -83,9 +83,10 @@ async function runMergeCheck ({ event, client, maxCommits = DEFAULT_MAX_COMMITS,
   }
   const configured = config !== null
   const head = commits[commits.length - 1]
+  const files = config ? [config] : []
   const check = (argv, extra = {}) => run({
     argv: [...argv, ...JSON_ARGS],
-    files: config ? [config] : [],
+    files,
     commits,
     head: head.sha,
     branch: pr.sourceBranch || `pull-request-${id}`,
@@ -96,10 +97,15 @@ async function runMergeCheck ({ event, client, maxCommits = DEFAULT_MAX_COMMITS,
     if (onMerge) {
       // Bitbucket cuts the message at 1000 characters; the subject and the
       // trailers that matter are well inside that.
-      const message = String(event.mergeProperties.commitMessage || '')
-      let checks = (await check([MESSAGE_FILE, '-m', '-n', '-e', '-b'], {
-        files: [...(config ? [config] : []), { path: MESSAGE_FILE, text: message }]
-      })).checks
+      const message = String(event.mergeProperties.commitMessage || '').replace(/\r\n/g, '\n')
+      // Piped, the message is checked as typed. From a message file the CLI
+      // drops the lines that start with `#`, which git does for a message
+      // written in its editor: nothing does that to a squash message, so
+      // "#42 fix it" would pass as an empty one.
+      const given = message.trim() === ''
+        ? { argv: [MESSAGE_FILE], extra: { files: [...files, { path: MESSAGE_FILE, text: message }] } }
+        : { argv: [], extra: { stdin: message } }
+      let checks = (await check([...given.argv, '-m', '-n', '-e', '-b'], given.extra)).checks
       checks = await withAppChecks({ checks, parsed, message, client, workspace, repository, pr, headSha: head.sha, logger })
       return verdict(report.buildPlainReport(checks, { configured, squash: { note: '' } }))
     }
