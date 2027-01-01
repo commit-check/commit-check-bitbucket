@@ -20,13 +20,13 @@
     "sha256": "8c6bf0eca67aaddfe4873abd44bb86aec44e30fc6c3eac5387deb7f1eea58923"
   },
   "dependencies": {
-    "@forge/api": "^8.6.0",
+    "@forge/api": "^8.6.1",
     "pyodide": "314.0.8"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
     "jest": "^30.5.2",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "neostandard": "^0.14.2"
   },
   "jest": {
