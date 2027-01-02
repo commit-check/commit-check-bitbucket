@@ -135,6 +135,25 @@ describe('runMergeCheck', () => {
     })
   })
 
+  test('a [jira] pattern that is not a regular expression fails the check, naming the setting', async () => {
+    const config = CONFIG + '[jira]\nrequired = true\npattern = "[A-Z+-\\\\d+("\n'
+    const client = fakeClient({ commits: [commit('a1', 'feat: x')], config })
+    const refused = {
+      success: false,
+      message: 'Config file could not be parsed: cchk.toml: [jira] pattern is not a valid regular expression: /[A-Z+-\\d+(/: Unterminated character class'
+    }
+    await expect(runMergeCheck({ event: event(), client })).resolves.toEqual(refused)
+    const squash = event('on-merge', { mergeStrategy: 'squash', commitMessage: 'feat: add x' })
+    await expect(runMergeCheck({ event: squash, client })).resolves.toEqual(refused)
+  })
+
+  test('a [jira] pattern is only read when the check is on, and a usable one is used', async () => {
+    const off = fakeClient({ commits: [commit('a1', 'feat: add x')], config: CONFIG + '[jira]\npattern = "("\n' })
+    await expect(runMergeCheck({ event: event(), client: off })).resolves.toEqual({ success: true, message: 'All 4 checks passed.' })
+    const on = fakeClient({ commits: [commit('a1', 'feat: add x #42')], config: CONFIG + '[jira]\nrequired = true\npattern = "#\\\\d+"\n' })
+    await expect(runMergeCheck({ event: event(), client: on })).resolves.toEqual({ success: true, message: 'All 5 checks passed.' })
+  })
+
   test('a config that inherits from elsewhere is checked on its own settings, and the verdict says so', async () => {
     const note = 'inherit_from is not followed here: only the config file\'s own settings were checked.'
     const config = 'inherit_from = "github:commit-check/.github:cchk.toml"\n\n' + CONFIG

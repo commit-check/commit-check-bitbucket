@@ -84,6 +84,8 @@ async function runMergeCheck ({ event, client, maxCommits = DEFAULT_MAX_COMMITS,
     const read = await cli.parseConfig(config.text)
     if (read.error) return configError(config.path, read.error)
     parsed = read.config
+    const refused = jiraPatternError(parsed.jira)
+    if (refused) return configError(config.path, refused)
   }
   const configured = config !== null
   const head = commits[commits.length - 1]
@@ -214,6 +216,22 @@ async function withAppChecks ({ checks, parsed, message, client, workspace, repo
     }]
   }
   return out
+}
+
+/**
+ * Why `[jira] pattern` cannot be used, or null when it can. The pattern is
+ * the app's to read, so a value that is not a regular expression is the
+ * config file's to fix, like a setting the CLI refuses: left to throw where
+ * it is used, it would read as the check failing to run.
+ */
+function jiraPatternError (jira) {
+  if (!jira || !jira.required || !jira.pattern) return null
+  try {
+    new RegExp(jira.pattern) // eslint-disable-line no-new
+    return null
+  } catch (error) {
+    return `[jira] pattern is not a valid regular expression: ${error.message.replace(/^Invalid regular expression: /, '')}`
+  }
 }
 
 function verdict ({ conclusion, message }) {
