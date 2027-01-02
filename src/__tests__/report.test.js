@@ -177,6 +177,30 @@ describe('buildPlainReport', () => {
     expect(failed.message).toBe('Commit message failed (1 of 1 check). abcdef1: CC001 Problem 1 (Do 1). inherit_from is not followed here: only the config file\'s own settings were checked. Rules: https://commit-check.com/rules/')
   })
 
+  test('the CLI\'s notices are said, on a pass too, and a long list is counted', () => {
+    const pass = [entry('CC001', 'message', 'pass')]
+    const notices = [
+      { setting: '[commit] subject_capitalised', message: 'unknown setting [commit] subject_capitalised is ignored; did you mean subject_capitalized?' },
+      { setting: '[files] max_size', message: "[files] max_size = 'big' is not usable; CC302 file-size is disabled" },
+      { setting: '[comit]', message: 'unknown setting [comit] is ignored; did you mean commit?' }
+    ]
+    expect(report.buildPlainReport(pass, { notices: notices.slice(0, 2) }).message).toBe(
+      "All 1 check passed. Note: unknown setting [commit] subject_capitalised is ignored; did you mean subject_capitalized? Note: [files] max_size = 'big' is not usable; CC302 file-size is disabled."
+    )
+    expect(report.buildPlainReport(pass, { notices, maxNotices: 1 }).message).toBe(
+      'All 1 check passed. Note: unknown setting [commit] subject_capitalised is ignored; did you mean subject_capitalized? And 2 more in the config file.'
+    )
+  })
+
+  test('a notice for a flag the app passes, or for inherit_from, is left out', () => {
+    const pass = [entry('CC001', 'message', 'pass')]
+    const notices = [
+      { setting: '--branch', message: '--branch requested but no branch rules are configured' },
+      { setting: 'inherit_from', message: 'inherit_from "github:a/b:c.toml" could not be loaded' }
+    ]
+    expect(report.buildPlainReport(pass, { notices }).message).toBe('All 1 check passed.')
+  })
+
   test('without a config file the findings say how to enforce them', () => {
     const { conclusion, message } = report.buildPlainReport([bad(1)], { configured: false, headSha: 'a1' })
     expect(conclusion).toBe('neutral')

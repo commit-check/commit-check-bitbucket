@@ -14,6 +14,12 @@ const CONFIG_URL = 'https://commit-check.com/configuration/'
 // a check that passes on fewer rules than the file asks for must say so.
 const PARENT_LEFT_OUT = 'inherit_from is not followed here: only the config file\'s own settings were checked.'
 
+// The CLI's notices name a setting that is not in force. Two kinds are this
+// app's doing and not the config file's: the flags the app passes on every
+// run (`--branch`, noticed when the file turns the branch rules off), and
+// inherit_from, which has its own sentence above.
+const OWN_NOTICE = /^(--|inherit_from$)/
+
 // Rule IDs are allocated by scope: CC0xx message, CC1xx author, CC2xx
 // branch, CC3xx push and files, CC4xx tag. The report counts scopes, not
 // rules, the same convention the Action's and the GitHub App's reports use.
@@ -182,14 +188,17 @@ function verdictTitle (checks, { configured = true, squash = null, earlier = [] 
  *
  * @param {object[]} checks - The head's entries (or the squash message's)
  * @param {object} [options] - { configured, squash, earlier }, plus
- *   { headSha, headSubject, maxFindings, maxLength, newestOnly, parentLeftOut }:
+ *   { headSha, headSubject, maxFindings, maxLength, newestOnly, parentLeftOut,
+ *   notices, maxNotices }:
  *   the head commit the entries are for, how many failures to name, a cap
  *   on the length, how many of the newest commits were checked when
- *   older ones were left out, and whether the config names a parent
- *   config (inherit_from) that was not loaded
+ *   older ones were left out, whether the config names a parent
+ *   config (inherit_from) that was not loaded, and the CLI's notices
+ *   ([{ setting, message }]: what in the config file is not in force)
+ *   with how many of them to spell out
  * @returns {object} - { conclusion, title, message }
  */
-function buildPlainReport (checks, { configured = true, squash = null, earlier = [], headSha = '', headSubject = '', maxFindings = 3, maxLength = 1000, newestOnly = 0, parentLeftOut = false } = {}) {
+function buildPlainReport (checks, { configured = true, squash = null, earlier = [], headSha = '', headSubject = '', maxFindings = 3, maxLength = 1000, newestOnly = 0, parentLeftOut = false, notices = [], maxNotices = 2 } = {}) {
   const { conclusion, title } = verdictTitle(checks, { configured, squash, earlier })
   const where = (sha, subject) => {
     if (squash) return 'Merge message'
@@ -221,6 +230,11 @@ function buildPlainReport (checks, { configured = true, squash = null, earlier =
   if (findings.length > maxFindings) parts.push(`And ${findings.length - maxFindings} more.`)
   if (newestOnly > 0) parts.push(`Only the newest ${newestOnly} commits were checked.`)
   if (parentLeftOut) parts.push(PARENT_LEFT_OUT)
+  // A pass says these too: a misspelt setting is a rule the repository
+  // believes is on, and the verdict is the only place it is told otherwise.
+  const noted = notices.filter((notice) => !OWN_NOTICE.test(notice.setting))
+  for (const notice of noted.slice(0, maxNotices)) parts.push(`Note: ${notice.message}${/[.?!]$/.test(notice.message) ? '' : '.'}`)
+  if (noted.length > maxNotices) parts.push(`And ${noted.length - maxNotices} more in the config file.`)
   if (!configured && findings.length > 0) parts.push(`Add a cchk.toml to enforce these rules: ${CONFIG_URL}`)
   else if (findings.length > 0) parts.push(`Rules: ${RULES_URL}`)
 

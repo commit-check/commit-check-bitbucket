@@ -168,6 +168,42 @@ describe('runMergeCheck', () => {
     await expect(runMergeCheck({ event: squash, client: passing })).resolves.toEqual({ success: true, message: `All 4 checks passed. ${note}` })
   })
 
+  describe('what the CLI says is not in force', () => {
+    const typo = 'unknown setting [commit] subject_capitalised is ignored; did you mean subject_capitalized?'
+    const misspelt = CONFIG + 'subject_capitalised = true\n'
+
+    test('a setting the CLI does not know is said, once, on a pass too', async () => {
+      const client = fakeClient({ commits: [commit('a1', 'feat: add x'), commit('a2', 'fix: tidy x', ['a1'])], config: misspelt })
+      await expect(runMergeCheck({ event: event(), client })).resolves.toEqual({ success: true, message: `All 4 checks passed. Note: ${typo}` })
+    })
+
+    test('it is said with the failures, before the link to the rules', async () => {
+      const client = fakeClient({ commits: [commit('a1', 'added x')], config: misspelt })
+      const result = await runMergeCheck({ event: event(), client })
+      expect(result.success).toBe(false)
+      expect(result.message).toMatch(/^Commit message failed \(1 of 4 checks\)\. a1 "added x": CC001 /)
+      expect(result.message).toContain(`. Note: ${typo} Rules: https://commit-check.com/rules/`)
+    })
+
+    test('it is said for the squash message', async () => {
+      const client = fakeClient({ commits: [commit('a1', 'feat: add x')], config: misspelt })
+      const squash = event('on-merge', { mergeStrategy: 'squash', commitMessage: 'feat: add x' })
+      await expect(runMergeCheck({ event: squash, client })).resolves.toEqual({ success: true, message: `All 4 checks passed. Note: ${typo}` })
+    })
+
+    test('a flag the app passes itself is not the config file\'s to hear about', async () => {
+      const run = jest.spyOn(cli, 'runCli')
+      const client = fakeClient({ commits: [commit('a1', 'feat: add x')], config: CONFIG + '[branch]\nconventional_branch = false\n' })
+      await expect(runMergeCheck({ event: event(), client })).resolves.toEqual({ success: true, message: 'All 3 checks passed.' })
+      expect(JSON.parse((await run.mock.results[0].value).stdout).notices).toEqual([expect.objectContaining({ setting: '--branch' })])
+    })
+
+    test('a report without notices is one with none', async () => {
+      jest.spyOn(cli, 'runCli').mockResolvedValue({ code: 0, stdout: '{"checks":[]}', stderr: '', unsupported: [] })
+      await expect(runMergeCheck({ event: event(), client: fakeClient({ commits: [commit('a1', 'feat: x')] }) })).resolves.toEqual({ success: true, message: 'Nothing to check.' })
+    })
+  })
+
   test('a CLI that prints no report is an error, not a verdict', async () => {
     jest.spyOn(cli, 'runCli').mockResolvedValue({ code: 1, stdout: '', stderr: 'Traceback ...', unsupported: [] })
     await expect(runMergeCheck({ event: event(), client: fakeClient({ commits: [commit('a1', 'feat: x')] }) })).rejects.toThrow('commit-check produced no parsable JSON (exit 1): Traceback ...')
@@ -207,7 +243,7 @@ describe('runMergeCheck', () => {
     const bot = { name: 'dependabot[bot]', email: '49699333+dependabot[bot]@users.noreply.github.com' }
     const client = fakeClient({
       commits: [commit('a1', 'feat: add x', [], bot), commit('a2', 'fix: tidy x', ['a1'])],
-      config: CONFIG + '[author.name]\nignore_authors = ["dependabot[bot]"]\n[author.email]\nregex = "@example\\\\.com$"\n'
+      config: CONFIG + 'ignore_authors = ["dependabot[bot]"]\nauthor_email_pattern = ".+@company\\\\.com$"\n'
     })
     const result = await runMergeCheck({ event: event(), client })
     expect(result).toEqual({ success: true, message: 'All 4 checks passed.' })

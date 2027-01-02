@@ -42,6 +42,8 @@ whether a commit is verified. `[pull_request] check = "squash"`
 leaves the pull request check passing and checks the squash message at merge.
 `inherit_from` cannot fetch a parent config here, since the app makes no
 outside requests; the check says so and runs on the file's own settings.
+A setting the CLI does not know (a misspelt one, say) or a value it cannot
+use is not in force: the verdict names it, on a pass too.
 The description's issue and length rules (CC502, CC503) and the pull request
 size caps (CC504, CC505) are not checked here; the
 [pipe](https://commit-check.com/guides/other-ci/#bitbucket-pipelines) checks them.
