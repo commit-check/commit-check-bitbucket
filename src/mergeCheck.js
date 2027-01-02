@@ -184,13 +184,17 @@ async function run (request, { config, logger }) {
   if (res.unsupported.length > 0) {
     logger.warn(`commit-check asked git what this app cannot answer: ${res.unsupported.join('; ')}`)
   }
+  let printed
   try {
-    return JSON.parse(res.stdout)
+    const data = JSON.parse(res.stdout)
+    // A CLI that says in the JSON as well why it checked nothing.
+    if (!data || data.status !== 'error') return data
+    printed = `Error: ${data.error}`
   } catch (err) {
-    const printed = [res.stderr, res.stdout].map((s) => s.trim()).find(Boolean) || ''
-    if (printed.startsWith('Error:')) throw new ConfigFileError(printed.slice(0, 500), config && config.path)
-    throw new Error(`commit-check produced no parsable JSON (exit ${res.code}): ${printed.slice(0, 500)}`)
+    printed = [res.stderr, res.stdout].map((s) => s.trim()).find(Boolean) || ''
   }
+  if (printed.startsWith('Error:')) throw new ConfigFileError(printed.slice(0, 500), config && config.path)
+  throw new Error(`commit-check produced no parsable JSON (exit ${res.code}): ${printed.slice(0, 500)}`)
 }
 
 // A merge commit is one with more than one parent, whatever its message

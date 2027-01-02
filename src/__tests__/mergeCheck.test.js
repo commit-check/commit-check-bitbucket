@@ -219,6 +219,15 @@ describe('runMergeCheck', () => {
     })
   })
 
+  test('a refusal the CLI puts in its JSON fails the check as the line on stderr does', async () => {
+    const said = 'CCHK_SUBJECT_MAX_LENGTH is not a number'
+    jest.spyOn(cli, 'runCli').mockResolvedValue({ code: 2, stdout: JSON.stringify({ status: 'error', error: said }), stderr: `Error: ${said}`, unsupported: [] })
+    await expect(runMergeCheck({ event: event(), client: fakeClient({ commits: [commit('a1', 'feat: x')], config: null }) })).resolves.toEqual({
+      success: false,
+      message: `Config file could not be parsed: the config file: Error: ${said}`
+    })
+  })
+
   test('git questions the app cannot answer are logged', async () => {
     const run = cli.runCli
     jest.spyOn(cli, 'runCli').mockImplementation(async (req) => ({ ...(await run(req)), unsupported: ['git describe'] }))
