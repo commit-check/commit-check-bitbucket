@@ -279,6 +279,27 @@ describe('runMergeCheck', () => {
       expect(result.message).toMatch(/^1 earlier commit failed\. a1 "feat: add x": JIRA JIRA ticket reference not found/)
     })
 
+    test('Jira: a merge commit is not asked for a ticket', async () => {
+      const jira = CONFIG + '[jira]\nrequired = true\n'
+      const commits = [
+        commit('a1', 'feat: ABC-1 add x', ['base']),
+        commit('b2', "Merge branch 'main' into feature/add-x", ['a1', 'main1']),
+        commit('c3', 'Merged main into feature/add-x', ['b2', 'main2']),
+        commit('d4', 'fix: ABC-1 tidy x', ['c3'])
+      ]
+      await expect(runMergeCheck({ event: event(), client: fakeClient({ commits, config: jira }) })).resolves.toEqual({ success: true, message: 'All 5 checks passed.' })
+      // As the head, the skip is counted: nothing was found, but nothing was asked.
+      const onHead = fakeClient({ commits: commits.slice(0, 2), config: jira })
+      await expect(runMergeCheck({ event: event(), client: onHead })).resolves.toEqual({ success: true, message: '4 of 5 checks passed, 1 skipped.' })
+    })
+
+    test('Jira: a message that reads like a merge, on a commit with one parent, is asked', async () => {
+      const commits = [commit('a1', 'feat: ABC-1 add x', ['base']), commit('b2', 'Merged main into feature/add-x', ['a1']), commit('c3', 'fix: ABC-1 tidy x', ['b2'])]
+      const result = await runMergeCheck({ event: event(), client: fakeClient({ commits, config: '[jira]\nrequired = true\n' }) })
+      expect(result.success).toBe(false)
+      expect(result.message).toContain('b2 "Merged main into feature/add-x": JIRA JIRA ticket reference not found')
+    })
+
     test('Jira on the squash message', async () => {
       const client = fakeClient({ commits: [commit('a1', 'feat: add x')], config: CONFIG + '[jira]\nrequired = true\n' })
       const result = await runMergeCheck({ event: event('on-merge', { mergeStrategy: 'squash', commitMessage: 'feat: add x\n' }), client })

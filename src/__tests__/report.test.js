@@ -114,6 +114,10 @@ describe('jiraToCheck', () => {
     })
   })
 
+  test('maps a message that was not asked into a skip, with the reason', () => {
+    expect(report.jiraToCheck({ valid: true, skipped: 'merge commit' })).toMatchObject({ rule_id: 'JIRA', status: 'skip', error: '', reason: 'merge commit' })
+  })
+
   test('maps a passing Jira result', () => {
     expect(report.jiraToCheck({ valid: true, message: 'found' }).status).toBe('pass')
   })
