@@ -126,9 +126,9 @@ async function runMergeCheck ({ event, client, maxCommits = DEFAULT_MAX_COMMITS,
       const isHead = commit === head
       let checks = (await check(['--rev', commit.sha, '-m', '-n', '-e', ...(isHead ? ['-b'] : [])])).checks
       if (isHead) {
-        checks = await withAppChecks({ checks, parsed, message: commit.message, client, workspace, repository, pr, headSha: commit.sha, logger })
+        checks = await withAppChecks({ checks, parsed, message: commit.message, merge: isMerge(commit), client, workspace, repository, pr, headSha: commit.sha, logger })
       } else if (parsed.jira && parsed.jira.required) {
-        checks.push(report.jiraToCheck(JiraChecker.check(commit.message, parsed.jira)))
+        checks.push(jiraCheck(commit.message, parsed.jira, isMerge(commit)))
       }
       results.set(commit.sha, checks)
     }
@@ -181,15 +181,31 @@ async function run (request, { config, logger }) {
   }
 }
 
+// A merge commit is one with more than one parent, whatever its message
+// says, which is how the CLI tells one too.
+const isMerge = (commit) => commit.parents.length > 1
+
+/**
+ * The Jira reference of one message, as a check entry. A merge commit is
+ * skipped: git or Bitbucket wrote it to bring another branch in ("Merged
+ * main into feature/x"), so it has no ticket of its own and nobody can add
+ * one without rewriting the merge. The CLI's subject rules leave those
+ * commits alone for the same reason. A squash message is no merge commit:
+ * it is typed by whoever merges, and is always asked.
+ */
+function jiraCheck (message, jira, merge) {
+  return report.jiraToCheck(merge ? { valid: true, skipped: 'merge commit' } : JiraChecker.check(message, jira))
+}
+
 /**
  * The checks the CLI cannot make here, added to the head's (or the squash
  * message's) entries: the Jira reference, the rebase rule decided from
  * Bitbucket's own history, and a skip for `require_verified`, which
  * Bitbucket gives apps no verdict for.
  */
-async function withAppChecks ({ checks, parsed, message, client, workspace, repository, pr, headSha, logger }) {
+async function withAppChecks ({ checks, parsed, message, merge = false, client, workspace, repository, pr, headSha, logger }) {
   let out = checks
-  if (parsed.jira && parsed.jira.required) out = [...out, report.jiraToCheck(JiraChecker.check(message, parsed.jira))]
+  if (parsed.jira && parsed.jira.required) out = [...out, jiraCheck(message, parsed.jira, merge)]
   const target = report.rebaseTarget(parsed)
   if (target) {
     try {

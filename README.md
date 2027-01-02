@@ -36,8 +36,9 @@ The rules come from `cchk.toml` (or `commit-check.toml`, `.github/cchk.toml`,
 `.github/commit-check.toml`) on the **destination** branch, so a pull request
 cannot loosen the rules it is checked against. Without a config file the
 defaults apply and nothing is blocked. `[jira]` and `require_rebase_target`
-work as on GitHub; `require_verified` shows as skipped, since Bitbucket does
-not tell apps whether a commit is verified. `[pull_request] check = "squash"`
+work as on GitHub, except that a merge commit is not asked for a Jira ticket;
+`require_verified` shows as skipped, since Bitbucket does not tell apps
+whether a commit is verified. `[pull_request] check = "squash"`
 leaves the pull request check passing and checks the squash message at merge.
 `inherit_from` cannot fetch a parent config here, since the app makes no
 outside requests; the check says so and runs on the file's own settings.

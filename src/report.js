@@ -318,18 +318,20 @@ function isWarned (config, names) {
 
 /**
  * Convert a Jira check result to the CLI's check shape.
- * @param {object} result - { valid, message, suggestion }
+ * @param {object} result - { valid, message, suggestion }, or
+ *   { valid: true, skipped } with the reason the message was not asked
  * @returns {object} - CLI-shaped check entry
  */
 function jiraToCheck (result) {
   return {
     rule_id: 'JIRA',
     check: 'jira-ticket',
-    status: result.valid ? 'pass' : 'fail',
+    status: result.skipped ? 'skip' : result.valid ? 'pass' : 'fail',
     value: '',
     error: result.valid ? '' : result.message,
     suggest: result.suggestion || '',
-    docs_url: ''
+    docs_url: '',
+    ...(result.skipped ? { reason: result.skipped } : {})
   }
 }
 
