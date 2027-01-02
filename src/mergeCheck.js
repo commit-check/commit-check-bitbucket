@@ -88,14 +88,22 @@ async function runMergeCheck ({ event, client, maxCommits = DEFAULT_MAX_COMMITS,
   const configured = config !== null
   const head = commits[commits.length - 1]
   const files = config ? [config] : []
-  const check = (argv, extra = {}) => run({
-    argv: [...argv, ...JSON_ARGS],
-    files,
-    commits,
-    head: head.sha,
-    branch: pr.sourceBranch || `pull-request-${id}`,
-    ...extra
-  }, { config, logger })
+  // What the CLI says of the config file along with its report: a setting
+  // it does not know, a value it cannot use. Every run reads the same file
+  // and says the same, so each is kept once.
+  const notices = new Map()
+  const check = async (argv, extra = {}) => {
+    const result = await run({
+      argv: [...argv, ...JSON_ARGS],
+      files,
+      commits,
+      head: head.sha,
+      branch: pr.sourceBranch || `pull-request-${id}`,
+      ...extra
+    }, { config, logger })
+    for (const notice of result.notices || []) notices.set(notice.message, notice)
+    return result
+  }
 
   try {
     if (onMerge) {
@@ -111,7 +119,7 @@ async function runMergeCheck ({ event, client, maxCommits = DEFAULT_MAX_COMMITS,
         : { argv: [], extra: { stdin: message } }
       let checks = (await check([...given.argv, '-m', '-n', '-e', '-b'], given.extra)).checks
       checks = await withAppChecks({ checks, parsed, message, client, workspace, repository, pr, headSha: head.sha, logger })
-      return verdict(report.buildPlainReport(checks, { configured, squash: { note: '' }, parentLeftOut: report.inherits(parsed) }))
+      return verdict(report.buildPlainReport(checks, { configured, squash: { note: '' }, parentLeftOut: report.inherits(parsed), notices: [...notices.values()] }))
     }
 
     if (report.pullRequestMode(parsed) === 'squash') {
@@ -154,7 +162,8 @@ async function runMergeCheck ({ event, client, maxCommits = DEFAULT_MAX_COMMITS,
       headSha: head.sha,
       headSubject: head.message,
       newestOnly: listed.more ? maxCommits : 0,
-      parentLeftOut: report.inherits(parsed)
+      parentLeftOut: report.inherits(parsed),
+      notices: [...notices.values()]
     }))
   } catch (error) {
     if (error instanceof ConfigFileError) return configError(error.path, error.message)
@@ -163,7 +172,8 @@ async function runMergeCheck ({ event, client, maxCommits = DEFAULT_MAX_COMMITS,
 }
 
 /**
- * One CLI run, as its parsed JSON report. A CLI that refuses to start
+ * One CLI run, as its parsed JSON report: the `checks`, and the `notices`
+ * for the settings that are not in force. A CLI that refuses to start
  * (`Error: ...`, exit 2) is refusing the config file, which is the
  * repository's to fix and not an outage.
  */
