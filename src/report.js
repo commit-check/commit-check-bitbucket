@@ -103,7 +103,8 @@ function advice (check) {
  */
 function failedPhrase (failed) {
   if (failed.length === 0 || failed.length > 3) return null
-  const PROPER = new Set(['Jira'])
+  // Labels that keep their capitals: a name, an initialism.
+  const PROPER = new Set(['Jira', 'PR description'])
   const labels = failed.map((s, i) => (i === 0 || PROPER.has(s.label)) ? s.label : s.label.toLowerCase())
   return labels.length === 1
     ? labels[0]
@@ -222,7 +223,10 @@ function buildPlainReport (checks, { configured = true, squash = null, earlier =
     for (const rule of commit.rules) findings.push(finding(place, rule))
   }
   for (const scope of groupScopes(checks, squash ? { messageLabel: 'Squash message' } : {})) {
-    for (const rule of scope.failures) findings.push(finding(where(headSha, headSubject), rule))
+    // An entry with a scope of its own (the pull request's description) is
+    // found there and in no commit: naming the head would send the reader
+    // to rewrite a commit that has nothing wrong with it.
+    for (const rule of scope.failures) findings.push(finding(rule.scope || where(headSha, headSubject), rule))
   }
 
   const parts = [`${title}.`]

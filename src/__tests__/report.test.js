@@ -162,6 +162,12 @@ describe('buildPlainReport', () => {
     expect(message).toBe('Squash message failed (1 of 1 check). Merge message: CC001 Problem 1 (Do 1). Rules: https://commit-check.com/rules/')
   })
 
+  test('a finding with a scope of its own is named by it, not by the head commit', () => {
+    const described = { ...bad(3), scope: 'PR description' }
+    const { message } = report.buildPlainReport([bad(1), described], { headSha: 'abcdef1234', headSubject: 'added x' })
+    expect(message).toBe('Commit message and PR description failed (2 of 2 checks). abcdef1 "added x": CC001 Problem 1 (Do 1). PR description: CC003 Problem 3 (Do 3). Rules: https://commit-check.com/rules/')
+  })
+
   test('an earlier commit\'s failures come first, and a cut list says how many were checked', () => {
     const { message } = report.buildPlainReport([entry('CC001', 'message', 'pass', { value: 'feat: x' })], {
       earlier: [{ sha: 'e1e1e1e1e1', position: 1, total: 2, subject: 'old', checks: [bad(1)], error: false }],

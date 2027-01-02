@@ -396,7 +396,22 @@ describe('runMergeCheck', () => {
       stdin: '# Summary\n\nAdds x.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)'
     }))
     expect(result.success).toBe(false)
-    expect(result.message).toMatch(/PR description/)
+    expect(result.message).toMatch(/^PR description failed \(1 of 5 checks\)\. PR description: CC013 /)
+  })
+
+  test('a finding in the description is not pinned on the head commit', async () => {
+    const config = CONFIG + 'ai_attribution = "forbid"\n[pull_request]\nbody_ai_attribution = true\n'
+    const description = 'Adds x.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n'
+    const clean = fakeClient({ commits: [commit('a1', 'feat: add x'), commit('b2', 'fix: tidy x', ['a1'])], config, pr: { description } })
+    const result = await runMergeCheck({ event: event(), client: clean })
+    expect(result.message).toMatch(/^PR description failed \(1 of 5 checks\)\. PR description: CC013 /)
+    expect(result.message).not.toContain('b2')
+    // A head that fails too keeps its own findings under its own name.
+    const both = fakeClient({ commits: [commit('a1', 'feat: add x'), commit('b2', 'tidied x', ['a1'])], config, pr: { description } })
+    const mixed = await runMergeCheck({ event: event(), client: both })
+    expect(mixed.message).toMatch(/^Commit message and PR description failed \(2 of 5 checks\)\. b2 "tidied x": CC001 /)
+    expect(mixed.message).toMatch(/\. PR description: CC013 /)
+    expect(mixed.message).not.toMatch(/b2 "tidied x": CC013/)
   })
 
   test('a pull request longer than the cap says only the newest were checked', async () => {
